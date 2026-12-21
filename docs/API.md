@@ -9,7 +9,7 @@
 | POST /api/sessions | `{}` | 新会话 201 和 HttpOnly Cookie，有效会话 200 复用，响应为 sessionId |
 | GET /api/assessment | Cookie | 200，sessionId / answers / version / status / nextStep。nextStep 是前端从 0 开始的页序号，5 表示核对，COMPLETED 时读取报告 |
 | PUT /api/assessment/steps/{1..5} | `{"baseVersion":0,"answers":{"goal":"lose"}}` | 200 返回更新后的进度。每次替换本步字段，版本递增 |
-| POST /api/assessment/submit | `{"baseVersion":5}` | 新提交 201，完成后重试 200，两者只返回 reportUrl |
+| POST /api/assessment/submit | `{"baseVersion":5}` | 首次提交 201，同一草稿版本重试 200，两者只返回 reportUrl。其他版本返回 409 |
 | GET /api/reports/{sessionId} | 自己的 Cookie 或预置样例 ID | 200，按订阅投影；他人或未知 ID 返回 404 |
 | POST /api/payment-intents | `{}` | 200，返回限定本次测评的 proof 和 expiresAt |
 | POST /pay | `{}` 和 Authorization 头，格式为 Bearer 加临时凭证 | 200，仅返回 subscriptionStatus、activatedAt。无需 Cookie |
@@ -46,7 +46,9 @@
 3. 提交基于读到的答案和版本计算，事务内条件冻结并写入 Report。任何一步失败均回滚。Report 主键即测评 ID。固定版本、基准日和逐日结果，查看和开通不触发重算。
 4. Subscription 的用户唯一，来源也唯一，数据库额外用复合外键约束来源测评和用户的对应关系。凭证由服务端 HMAC 签发，包含固定用途、来源和截止时间。先验证，再在事务中按来源找到有效所有者，冲突跳过插入后核对归属与激活状态。模拟按钮允许用户为自己的已完成报告开通，不能用作真实收款证据。
 
-## 演示模型 forma-v1
+## 演示模型 forma-v1.1
+
+新报告在最后一步四舍五入。计算采用毫米、十分之一公斤和整数比例，避免浮点误差把恰好一半的值向下舍入。例如 200 cm、80.6 kg 对应 BMI 20.15，展示 20.2。已生成的 forma-v1 快照保留原结果。
 
 - 体重公斤数除以身高米数的平方，展示一位小数。BMI 是筛查指标，参见 [CDC](https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html)。
 - 静息能量采用 [Mifflin–St Jeor 简化式](https://www.sciencedirect.com/science/article/pii/S0002916523166986)。10 × kg + 6.25 × cm − 5 × 年龄，女性再减 161，男性加 5。乘以活动系数后按 10 kcal 取整，展示维持当前体重的每日摄入估算。活动水平概念参考 [NIDDK](https://www.niddk.nih.gov/bwp)。

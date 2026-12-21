@@ -39,13 +39,54 @@ try {
       await button('继续')
       await see('连接中断')
       assert.equal(await p.getByRole('textbox', { name: '当前体重' }).inputValue(), '68')
+      // Let the server commit, then lose only the response on the way back.
+      await p.route(
+        '**/api/assessment/steps/3',
+        async (route) => {
+          await route.fetch()
+          await route.abort()
+        },
+        { times: 1 },
+      )
+      const saved = p.waitForEvent('requestfailed', (req) => req.url().endsWith('/steps/3'))
+      await button('继续')
+      await saved
+      await see('连接中断')
+      const latest = await ctx.request.get(base + '/api/assessment')
+      assert.equal(latest.status(), 200)
+      const draft = await latest.json()
+      assert.equal(draft.version, 3)
+      assert.equal(draft.answers.weightKg, 68)
+      const retry = p.waitForResponse((res) => res.url().endsWith('/steps/3'))
+      await button('继续')
+      assert.equal((await retry).status(), 409)
+      await see('进度已变化')
+      await button('读取最新进度')
+    } else {
+      await button('继续')
     }
-    await button('继续')
     await field('目标体重', 63)
     await button('继续')
     await see('通常每周')
     await p.reload()
     await see('通常每周')
+    if (!external) {
+      // No origin storage, history or page state. Only the anonymous identity is carried over.
+      const fresh = await browser.newContext({ storageState: { cookies: await ctx.cookies(), origins: [] } })
+      try {
+        const tab = await fresh.newPage()
+        const read = tab.waitForResponse((res) => res.url().endsWith('/api/assessment'))
+        await tab.goto(base)
+        const response = await read
+        assert.equal(response.status(), 200)
+        const restored = await response.json()
+        assert.equal(restored.nextStep, 4)
+        assert.equal(restored.answers.targetWeightKg, 63)
+        await tab.getByText('通常每周', { exact: false }).first().waitFor({ timeout: 9000 })
+      } finally {
+        await fresh.close()
+      }
+    }
     await button('每周 3–4 天')
     await button('核对信息')
     await see('最后，核对一下')
@@ -68,7 +109,7 @@ try {
     assert.equal(data.subscriptionStatus, 'INACTIVE')
     assert.equal(data.bmi, 24.1)
     for (const k of ['curve', 'dailyKcal', 'targetDate']) assert(!(k in data))
-    assert(!(await p.content()).includes('2290'))
+    assert(!(await p.locator('body').innerText()).includes('2290'))
     await button('解锁完整报告')
     await button('保留免费摘要')
     await button('解锁完整报告')

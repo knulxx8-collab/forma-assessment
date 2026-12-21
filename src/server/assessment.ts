@@ -56,7 +56,12 @@ export async function submit(o: Owner, body: unknown) {
   return db.$transaction(
     async (tx) => {
       const a = await tx.assessment.findUniqueOrThrow({ where: { userId: o.id } })
-      if (a.status === 'COMPLETED') return false
+      // A successful submission advances the draft version once and then freezes it.
+      // Only a retry of that exact draft can reuse the existing report.
+      if (a.status === 'COMPLETED') {
+        if (a.version !== baseVersion + 1) throw stale()
+        return false
+      }
       if (a.version !== baseVersion) throw stale()
       const now = new Date()
       const result = assess(answers(a), now)
@@ -65,7 +70,11 @@ export async function submit(o: Owner, body: unknown) {
         data: { version: { increment: 1 }, status: 'COMPLETED', submittedAt: now },
       })
       if (!count) {
-        if (await tx.assessment.findFirst({ where: { userId: o.id, status: 'COMPLETED' } })) return false
+        const winner = await tx.assessment.findFirst({
+          where: { userId: o.id, status: 'COMPLETED', version: baseVersion + 1 },
+          select: { id: true },
+        })
+        if (winner) return false
         throw stale()
       }
       await tx.report.create({ data: { ...result, assessmentId: a.id } })

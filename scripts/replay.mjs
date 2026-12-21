@@ -32,6 +32,21 @@ try {
   }
   const { reportUrl } = await call('/api/assessment/submit', 'POST', { baseVersion })
   assert.equal(reportUrl, '/api/reports/' + sessionId)
+  const submitAgain = (version) =>
+    fetch(base + '/api/assessment/submit', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ baseVersion: version }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(30000),
+    })
+  const repeat = await submitAgain(baseVersion)
+  assert.equal(repeat.status, 200)
+  assert.deepEqual(await repeat.json(), { reportUrl })
+  const stale = await submitAgain(baseVersion - 1)
+  assert.equal(stale.status, 409)
+  assert.equal((await stale.json()).error.code, 'STALE')
+  console.log('Same draft retried: 200. Older draft rejected: 409.')
   const free = await call(reportUrl)
   for (const k of ['dailyKcal', 'curve', 'targetDate', 'reviewDate']) assert(!(k in free))
   assert.equal(free.subscriptionStatus, 'INACTIVE')

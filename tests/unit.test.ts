@@ -22,6 +22,14 @@ test('Asia/Shanghai calendar, formula and curve endpoints', () => {
   assert.deepEqual(v.curve[0], { day: 0, kg: 68 })
   assert.deepEqual(v.curve[140], { day: 140, kg: 63 })
 })
+test('round an exact BMI midpoint up to the nearest tenth', () => {
+  const v = assess({ ...base, heightCm: 200, weightKg: 80.6, targetWeightKg: 80 }, now)
+  assert.equal(v.bmi, 20.2) // 80.6 / 4 = 20.15
+})
+test('round an exact energy midpoint up to the nearest ten kcal', () => {
+  const v = assess({ ...base, heightCm: 160, weightKg: 72.6, activity: 'none' }, now)
+  assert.equal(v.dailyKcal, 2000) // 1425 × 1.4 = 1995
+})
 test('maintain, gain, decimals, inclusive age limits', () => {
   const v = assess({ ...base, goal: 'hold', age: 78, weightKg: 90, targetWeightKg: 90 }, now)
   assert.equal(v.targetDate, null)

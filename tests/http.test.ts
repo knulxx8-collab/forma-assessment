@@ -55,10 +55,22 @@ async function draft() {
   for (let i = 0; i < 5; i++) assert.equal((await save(c, i)).code, 200)
   return c
 }
-function free(r: { text: string; code: number }) {
+function free(r: { body: unknown; code: number }) {
   assert.equal(r.code, 200)
-  for (const k of ['dailyKcal', 'curve', 'targetDate', 'reviewDate', 'credentialHash', '2290'])
-    assert.ok(!r.text.includes(k), k + ' exposed')
+  // A random sessionId can contain the digits "2290". Check JSON values and keys separately.
+  function inspect(value: unknown) {
+    assert.notEqual(value, 2290)
+    assert.notEqual(value, '2290')
+    if (!value || typeof value !== 'object') return
+    for (const [key, child] of Object.entries(value)) {
+      assert.ok(
+        !['dailyKcal', 'curve', 'targetDate', 'reviewDate', 'credentialHash'].includes(key),
+        key + ' exposed',
+      )
+      inspect(child)
+    }
+  }
+  inspect(r.body)
 }
 async function row(c: Client) {
   return db.user.findUniqueOrThrow({
@@ -99,6 +111,13 @@ test('conditional writes reject conflicting tabs; a completed assessment remains
   assert.equal((await row(c)).assessment?.report, null)
   const done = await Promise.all([submit(c, 6), submit(c, 6)])
   assert.deepEqual(done.map((r) => r.code).sort(), [200, 201])
+  assert.deepEqual(done[0].body, done[1].body)
+  assert.equal((await submit(c, 6)).code, 200)
+  for (const version of [5, 7]) {
+    const stale = await submit(c, version)
+    assert.equal(stale.code, 409)
+    assert.equal(stale.body.error.code, 'STALE')
+  }
   assert.equal((await save(c, 0, 7)).code, 409)
   assert.ok((await row(c)).assessment?.report)
 })
