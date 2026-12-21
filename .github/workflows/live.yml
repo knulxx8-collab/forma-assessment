@@ -1,0 +1,43 @@
+name: Live demo check
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  online:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    env:
+      SMOKE_URL: https://forma-one-silk.vercel.app
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+      - name: Install browser test harness only
+        run: |
+          mkdir -p "$RUNNER_TEMP/check/tests"
+          cp tests/browser.mjs "$RUNNER_TEMP/check/tests/"
+          npm install --prefix "$RUNNER_TEMP/check" --no-fund --no-audit --ignore-scripts playwright-core@1.66.1
+      - name: Verify both read-only reports without login
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict'
+          const root=process.env.SMOKE_URL+'/api/reports/9a6772c9-a2be-4335-96c9-683986514c1'
+          const [a,b]=await Promise.all(['1','2'].map(async n=>{
+            const res=await fetch(root+n,{redirect:'error'})
+            assert.equal(res.status,200)
+            return res.json()
+          }))
+          assert.equal(a.subscriptionStatus,'INACTIVE')
+          assert.equal(b.subscriptionStatus,'ACTIVE')
+          assert.equal(b.bmi,a.bmi)
+          assert.equal(b.curve.length,141)
+          for (const k of ['curve','dailyKcal','targetDate','reviewDate'])assert(!(k in a))
+          console.log('Anonymous example comparison passed')
+          NODE
+      - name: Exercise real browser and payment replay using synthetic data
+        run: |
+          node "$RUNNER_TEMP/check/tests/browser.mjs"
+          node scripts/replay.mjs "$SMOKE_URL"
