@@ -1,6 +1,7 @@
 import test, { after } from 'node:test'
 import assert from 'node:assert/strict'
 import { db } from '../src/server/db'
+import { readFunnel } from '../src/server/funnel'
 import { demoIds } from '../src/model'
 import { assess } from '../src/server/algorithm'
 import { createHmac } from 'node:crypto'
@@ -78,6 +79,28 @@ async function row(c: Client) {
     include: { assessment: { include: { report: true } }, subscription: true },
   })
 }
+test('conversion counts saved assessments once and excludes samples, empty and expired drafts', async () => {
+  // The isolated database starts with the two public fixtures only.
+  await session()
+  assert.ok((await readFunnel()).every(r => r.count === 0 && r.fromStart === '—'))
+  const partial = await session()
+  await save(partial, 0)
+  await save(partial, 1)
+  await save(partial, 0, 2, { goal: 'hold' })
+  const paid = await draft()
+  await submit(paid)
+  const { proof } = (await issue(paid)).body
+  await pay(proof)
+  await pay(proof)
+  await draft()
+  const rows = await readFunnel()
+  assert.deepEqual(rows.map(r => r.count), [3, 3, 2, 2, 2, 1, 1])
+  assert.equal(rows[2].fromPrevious, '66.7%')
+  assert.equal(rows[5].fromStart, '33.3%')
+  assert.equal(rows[6].fromPrevious, '100.0%')
+  await db.user.update({ where: { sessionId: paid.sessionId }, data: { expiresAt: new Date(0) } })
+  assert.deepEqual((await readFunnel()).map(r => r.count), [2, 2, 1, 1, 1, 0, 0])
+})
 test('anonymous recovery, malformed inputs and out of order writes', async () => {
   const c = await session()
   assert.equal((await send(null, '/api/assessment')).code, 401)

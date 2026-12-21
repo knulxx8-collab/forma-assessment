@@ -53,6 +53,14 @@ npm run demo
 - 持久托管或热更新开发使用独立 PostgreSQL。按 [.env.example](.env.example) 配置进程环境变量，PAY_SECRET 用至少 32 个随机字节生成。可用 DIRECT_URL 指定迁移连接。先运行 `npm run setup`，然后 `npm run dev`，开发时访问 http://127.0.0.1:3000。云端使用 HTTPS，APP_ORIGIN 可省略或显式设为实际站点源。勿将环境变量提交到仓库。
 - Vercel 使用 Next.js 预设，构建命令为 `npm run build`。线上部署需独立执行迁移和样例初始化，运行时注入 DATABASE_URL 与 PAY_SECRET。演示站使用限额托管资源，长期可用性以托管环境为准。
 
+### 可选 · 测评转化率
+
+对已初始化的数据库，在终端设置只读连接 `DATABASE_URL`，运行 `npm run funnel`（首次安装依赖后先运行 `npm run generate`）。命令汇总五步保存、生成报告和模拟解锁的份数，显示相对上一步和首次保存目标的转化率。
+
+例如，[集成测试](tests/http.test.ts)中有 3 份测评保存了目标，2 份填完五步，1 份生成报告。从填完到出报告的转化率为 50%，从开始到出报告为 33.3%。
+
+统计排除固定样例、空草稿和过期会话。回改与支付重放不会重复计数。这里只能看到当前有效记录，无法统计只访问首页的人，也不能据此断定用户已经放弃。
+
 ## 工程结构
 
 浏览器 → Netlify 页面与同源函数 → Next.js Route Handlers → 业务事务 → Prisma → PostgreSQL。原站可直接访问 Next.js，两个入口共用一套报告与订阅逻辑。

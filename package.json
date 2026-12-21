@@ -12,6 +12,7 @@
     "start": "next start",
     "setup": "npm run generate && node scripts/schema.mjs",
     "demo": "node scripts/start.mjs",
+    "funnel": "tsx scripts/funnel.ts",
     "test": "node scripts/start.mjs test",
     "test:unit": "tsx --test tests/unit.test.ts",
     "typecheck": "tsc --noEmit"
