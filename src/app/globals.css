@@ -383,11 +383,36 @@ input::placeholder {
 .ct {
   margin-top: 24px;
 }
+.measurements .field {
+  margin-bottom: 14px;
+}
+.measurements .field > span {
+  padding-block: 11px;
+}
+.measurements :is(.care, .note) + .ct {
+  margin-top: 0;
+}
 .back {
   margin-left: -6px;
 }
 .back svg {
   transform: rotate(180deg);
+}
+.care {
+  margin: 15px 0;
+  padding: 14px 16px;
+  border-radius: 13px;
+  background: #f8efdf;
+  color: #53432d;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.care strong,
+.note strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--deep);
+  font-size: 15px;
 }
 .goal-fixes {
   display: flex;
@@ -400,7 +425,43 @@ input::placeholder {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin: 0 0 22px;
+  margin: 0;
+}
+.range-track {
+  flex: 1;
+  min-width: 0;
+}
+.range-track input[type='range'] {
+  display: block;
+  height: 28px;
+  margin: 0;
+}
+.range-ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--deep);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.range-info {
+  margin-top: 8px;
+  font-size: 14px;
+}
+.range-info summary {
+  color: var(--green);
+  padding: 7px 0;
+  font-weight: 600;
+}
+.range-info p,
+#target-feedback,
+.basic-report p {
+  text-wrap: pretty;
+}
+.range-info b {
+  color: var(--ink);
+}
+#target-feedback {
+  margin: 6px 0 0;
 }
 .range button,
 .round {
@@ -811,6 +872,13 @@ a {
   }
 }
 @media (max-width: 365px) {
+  .measurements .muted {
+    font-size: 12px;
+  }
+  .measurements .field > span {
+    padding-block: 9px;
+    margin-top: 5px;
+  }
   .option {
     gap: 9px;
     padding: 12px;
@@ -870,4 +938,82 @@ input:focus-visible {
 }
 .samples {
   margin-bottom: 16px;
+}
+
+.basic-score {
+  background: var(--deep);
+  color: #fffef8;
+  border-radius: 20px;
+  padding: 16px 20px;
+  margin: 16px 0 20px;
+  font-size: 14px;
+}
+.basic-reading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 7px 0 13px;
+}
+.basic-value {
+  font: bold 48px/1.1 Arial, sans-serif;
+  letter-spacing: -1.7px;
+  font-variant-numeric: tabular-nums;
+}
+.basic-reading span {
+  color: #ffdbab;
+  font-weight: 600;
+}
+.basic-reference {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: 13px;
+  padding-top: 11px;
+  border-top: 1px solid #ffffff40;
+  color: #dcf1e9;
+}
+.basic-report h2 {
+  font-size: 17px;
+  margin: 14px 0 4px;
+}
+.basic-report p {
+  color: #415856;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.basic-report p.muted {
+  font-size: 13px;
+  margin: 14px 0 16px;
+}
+.basic-report .btn + .space {
+  margin-top: 6px;
+}
+.basic-finish {
+  text-align: center;
+  padding: 30px 0;
+}
+.basic-finish .ic {
+  margin: auto;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+}
+.basic-finish .txt {
+  margin: 10px auto 0;
+}
+@media (max-width: 820px) {
+  .basic-score {
+    padding: 14px 16px;
+    margin: 12px 0 16px;
+  }
+  .basic-value {
+    font-size: 42px;
+  }
+  .basic-reading {
+    gap: 10px;
+  }
+  .basic-reference {
+    font-size: 12px;
+  }
 }

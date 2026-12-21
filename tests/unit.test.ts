@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assess, Problem } from '../src/server/algorithm'
-import { targetRange, nextStep, conflict, type Draft } from '../src/model'
+import { bodyNotice, steps, targetRange, targetGuide, nextStep, conflict, type Draft } from '../src/model'
 const base = {
   sex: 'f',
   age: 28,
@@ -12,6 +12,60 @@ const base = {
   activity: 'threeFour',
 }
 const now = new Date('2026-12-20T16:00:00Z')
+test('BMI guidance respects raw thresholds, direction and the existing validation rules', () => {
+  const notice = (weightKg: number, goal: Draft['goal'] = 'gain', heightCm = 200) =>
+    bodyNotice({ heightCm, weightKg }, goal)
+  assert.equal(notice(NaN), null)
+  assert.equal(notice(44, 'lose', 119), null)
+  for (const goal of ['lose', 'hold', 'gain'] as const) {
+    for (const [height, weight, label, low] of [
+      [168, 50, '17.7', true],
+      [200, 73.9, '<18.5', true],
+      [160, 102.4, '40.0', false],
+      [160, 110, '43.0', false],
+    ] as const) {
+      const result = notice(weight, goal, height)
+      assert.ok(result?.blocked)
+      assert.equal(result.low, low)
+      assert.equal(result.bmiLabel, label)
+      assert.throws(() => assess({ ...base, goal, heightCm: height, weightKg: weight }), Problem)
+    }
+  }
+  assert.equal(notice(73.9, 'lose')?.blocked, true) // 18.475 rounds to 18.5
+  assert.equal(notice(74, 'lose'), null)
+  assert.equal(notice(99.9), null) // 24.975 rounds to 25
+  assert.equal(notice(100)?.blocked, false)
+  assert.equal(notice(120, 'lose'), null)
+  assert.equal(notice(159.9, 'lose'), null)
+  assert.equal(notice(160, 'gain')?.blocked, true)
+  for (const weightKg of [73.9, 74, 100, 119.9, 120, 159.9, 160]) {
+    assert.equal(!!notice(weightKg)?.blocked, !steps[2].safeParse({ heightCm: 200, weightKg }).success)
+  }
+})
+test('maintaining weight gives practical guidance without changing the allowed goal', () => {
+  const notice = (weightKg: number, heightCm = 200) => bodyNotice({ heightCm, weightKg }, 'hold')
+  assert.equal(notice(NaN), null)
+  assert.equal(notice(100.01), null)
+  assert.equal(notice(73.9)?.blocked, true)
+  for (const weight of [74, 99.9]) {
+    const result = notice(weight)
+    assert.equal(result?.blocked, false)
+    assert.match(result!.title, /在成人参考区间内/)
+    assert.match(result!.message, /每周/)
+  }
+  // 24.975 and 39.975 round up on display, but must stay below the cutoffs.
+  assert.doesNotMatch(notice(99.9)!.title, /25\.0/)
+  assert.doesNotMatch(notice(159.9)!.title, /40\.0/)
+  for (const weight of [100, 120, 159.9]) {
+    const result = notice(weight)
+    assert.equal(result?.blocked, false)
+    assert.match(result!.title, /高于成人参考区间/)
+    assert.match(result!.message, /医生/)
+  }
+  assert.equal(notice(160)?.blocked, true)
+  assert.match(notice(100, 168)!.title, /35\.4/)
+  assert.deepEqual(targetRange({ heightCm: 168, weightKg: 100, goal: 'hold' }), { min: 100, max: 100 })
+})
 test('check whether the chosen goal has any legal tenth of a kilogram', () => {
   const low: Draft = { goal: 'lose', heightCm: 120, weightKg: 30 }
   assert.equal(targetRange(low), null)
@@ -22,6 +76,19 @@ test('check whether the chosen goal has any legal tenth of a kilogram', () => {
   assert.equal(targetRange({ goal: 'lose', heightCm: 160, weightKg: 47.4 }), null)
   assert.equal(targetRange({ goal: 'gain', heightCm: 160, weightKg: 76.7 }), null)
   assert.deepEqual(targetRange({ goal: 'gain', heightCm: 160, weightKg: 76.6 }), { min: 76.7, max: 76.7 })
+})
+test('explanations follow the actual endpoints, including one option and the 20 kg cap', () => {
+  const guide = (goal: Draft['goal'], heightCm: number, weightKg: number) =>
+    targetGuide({ goal, heightCm, weightKg })
+  assert.match(guide('lose', 168, 68)!.lower, /18\.5/)
+  assert.match(guide('lose', 168, 68)!.upper, /轻/)
+  assert.match(guide('lose', 168, 90)!.lower, /20 kg/)
+  assert.match(guide('gain', 160, 64)!.upper, /30/)
+  assert.match(guide('gain', 200, 80)!.upper, /20 kg/)
+  assert.match(guide('gain', 160, 64)!.lower, /重/)
+  assert.match(guide('lose', 120, 30.1)!.lower, /30 kg/)
+  assert.equal(guide('hold', 168, 68), null)
+  assert.equal(guide('gain', 160, 76.8), null)
 })
 test('every offered target is valid, including endpoints and strict BMI boundaries', () => {
   for (const h of [120, 150.5, 160, 168, 200, 220])

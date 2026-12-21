@@ -31,7 +31,7 @@ export function Report({
         <span className="kicker">FORMA / {sample ? '样例报告' : '我的报告'}</span>
         <span className="tag">{paid ? '完整报告' : '免费摘要'}</span>
       </div>
-      <h1>{hold ? '把现在作为起点' : '从 ' + w + ' 到 ' + t + ' kg'}</h1>
+      <h1>{hold ? '维持在 ' + w + ' kg' : '从 ' + w + ' 到 ' + t + ' kg'}</h1>
       <p className="lead">
         {goals[r.goal]} · {days[activityCodes.indexOf(r.activity)]} · {date(r.baseDate)}
       </p>
@@ -47,15 +47,22 @@ export function Report({
           </strong>
         </div>
       </div>
+      {hold && (
+        <div className="note">
+          <strong>四周后，怎么看体重变化？</strong>
+          每周选一个固定的早晨，用同一台秤称重并记下来。四周后把记录放在一起，看看体重是上下波动，还是持续上升或下降。
+        </div>
+      )}
       {!paid ? (
         <div className="premium">
           <div className="space">
-            <h2>{hold ? '未来四周，怎么回顾？' : '什么时候能接近目标？'}</h2>
+            <h2>{hold ? '维持体重每天需要多少热量？' : '大概多久能达到目标？'}</h2>
             <Icon name="lock" />
           </div>
           <p>
-            解锁{hold ? '四周维持曲线和回顾日期' : '目标日期和阶段变化曲线'}
-            ，查看维持当前体重所需的每日能量估算。
+            {hold
+              ? '完整报告里有每天所需的参考热量，还有四周的体重曲线和回顾日期。'
+              : '完整报告会估算维持当前体重每天需要多少热量，并展示体重变化曲线和预计达标日期。'}
           </p>
           <button className="btn" onClick={sample ? swap : buy}>
             {sample ? '切换到完整样例' : '解锁完整报告'}
@@ -107,11 +114,11 @@ export function Report({
                 </text>
               </g>
             </svg>
-            <div className="muted">{hold ? '四周后再次回顾。' : '假设每周变化 0.25 kg，仅作情景演示。'}</div>
+            <div className="muted">{hold ? '这条横线表示你的维持目标，实际体重会有波动。' : '这条曲线假设每周变化 0.25 kg，实际体重会有波动。'}</div>
           </div>
           <div className="timeline">
             <div className="space">
-              <span className="muted">拖动查看进度</span>
+              <span className="muted">拖动查看每天的估算体重</span>
               <strong>
                 {viewDate.slice(5)} · {r.curve[day].kg} kg
               </strong>
@@ -126,22 +133,22 @@ export function Report({
             />
           </div>
           <div className="data">
-            <span>每日维持摄入估算</span>
+            <span>维持体重每天所需热量</span>
             <b>约 {r.dailyKcal} kcal</b>
           </div>
         </>
       )}
       <details>
         <summary>这些数字是怎么算的？</summary>
-        <p>体重（kg）除以身高（m）的平方得到 BMI，只是一项筛查指标。</p>
+        <p>把体重（kg）除以身高（m）的平方，就得到 BMI。它只能作为参考。</p>
         {paid && (
           <p>
-            按 Mifflin–St Jeor
-            公式估算静息能量，乘以按运动频率简化的活动系数。这是维持当前体重的估算。曲线基于独立的匀速假设，实际趋势会波动。
+            我们先用 Mifflin–St Jeor
+            公式估算你在休息时消耗的热量，再根据运动频率做调整。算出来的是维持当前体重所需的每日热量。体重曲线是单独估算的。
           </p>
         )}
       </details>
-      <p className="muted">演示估算不作医疗建议，也不保证实际结果。</p>
+      <p className="muted">以上估算仅供体验，实际结果因人而异，不能代替医生的建议。</p>
       {sample && (
         <div className="space">
           <button className="txt" onClick={back}>
