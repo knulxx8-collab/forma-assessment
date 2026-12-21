@@ -389,6 +389,12 @@ input::placeholder {
 .back svg {
   transform: rotate(180deg);
 }
+.goal-fixes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
 .range {
   display: flex;
   align-items: center;

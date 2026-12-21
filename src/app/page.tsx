@@ -7,6 +7,8 @@ import {
   activityCodes,
   demoIds,
   conflict,
+  targetRange,
+  unavailable,
   type Draft,
   type Progress,
   type View,
@@ -159,8 +161,8 @@ export default function Page() {
       ticket('')
     }
   }
-  async function save(fields: object) {
-    const valid = steps[i].safeParse(fields)
+  async function save(fields: object, index = i) {
+    const valid = steps[index].safeParse(fields)
     if (!valid.success) {
       fail(
         [
@@ -169,18 +171,26 @@ export default function Page() {
           '请核对身高、体重及单位。演示限 BMI 18.5 至 40（不含 40），最多一位小数。',
           '目标体重需在 30–250 kg 之间，最多一位小数。',
           '请选择运动频率。',
-        ][i],
+        ][index],
       )
       return
     }
     const sid = p?.sessionId ?? (await api<{ sessionId: string }>('/api/sessions', 'POST', {})).sessionId
     const data = await api<Progress>(
-      '/api/assessment/steps/' + (i + 1),
+      '/api/assessment/steps/' + (index + 1),
       'PUT',
       { baseVersion: p?.version ?? 0, answers: valid.data },
       { 'x-forma-session': sid },
     )
     progress(data)
+    if (i === 2 && index === 0) {
+      tell('已切换为「' + goals[data.answers.goal!] + '」，请确认下方身体数据。')
+      return
+    }
+    if (index === 0 && unavailable(data.answers)) {
+      enter(2, editing)
+      return
+    }
     enter(editing ? 5 : i + 1)
   }
   function value(k: keyof Draft) {
@@ -191,6 +201,19 @@ export default function Page() {
     return /^(?:0|[1-9]\d*)(?:\.\d)?$/.test(v) ? Number(v) : NaN
   }
   const t = hold ? d.weightKg : num('targetWeightKg')
+  const body = { heightCm: num('heightCm'), weightKg: num('weightKg') }
+  const validBody = steps[2].safeParse(body).success
+  const impossible = i === 2 && validBody ? unavailable({ ...body, goal: d.goal }) : ''
+  const badBody =
+    i === 2 &&
+    !validBody &&
+    value('heightCm') &&
+    value('weightKg') &&
+    body.heightCm >= 120 &&
+    body.heightCm <= 220 &&
+    body.weightKg >= 30 &&
+    body.weightKg <= 250
+  const range = targetRange(d)
   const delta = t && d.weightKg ? Number((t - d.weightKg).toFixed(1)) : 0
   function set(k: string, v: string) {
     change({ ...vals, [k]: v })
@@ -220,7 +243,11 @@ export default function Page() {
   async function next() {
     if (i === 1)
       return save({ sex: value('sex'), age: /^[1-9]\d*$/.test(value('age').trim()) ? num('age') : NaN })
-    if (i === 2) return save({ heightCm: num('heightCm'), weightKg: num('weightKg') })
+    if (i === 2) {
+      if (impossible || badBody) return
+      return save(body)
+    }
+    if (i === 3 && inputWarning) return
     if (i === 3) return save({ targetWeightKg: t })
     if (i === 4) return save({ activity: value('activity') })
     if (!p || i !== 5) return
@@ -260,9 +287,14 @@ export default function Page() {
       window.scrollTo(0, 0)
     })
   }
-  const inputWarning = Number.isFinite(t) ? conflict({ ...d, targetWeightKg: t }) : ''
+  const inputWarning =
+    i !== 3 || hold || !value('targetWeightKg')
+      ? ''
+      : !steps[3].safeParse({ targetWeightKg: t }).success
+        ? '请输入可选范围内的体重，最多一位小数。'
+        : conflict({ ...d, targetWeightKg: t })
   const changeTarget = (v: number) =>
-    set('targetWeightKg', String(Number(Math.min(250, Math.max(30, v)).toFixed(1))))
+    range && set('targetWeightKg', String(Number(Math.min(range.max, Math.max(range.min, v)).toFixed(1))))
   const info = error ? (
     <div id="alert" className="warn" role="alert">
       {error}
@@ -342,7 +374,7 @@ export default function Page() {
                     (hold ? '确认维持，四周后再回顾。' : '直接输入，或拖动滑块调整。')
                   : subtitle[i]}
               </p>
-              {msg && i !== 3 && i !== 5 && (
+              {msg && i !== 2 && i !== 3 && i !== 5 && (
                 <p className="warn">目标体重待核对。可继续填写，提交前再修改。</p>
               )}
               {i === 0 ? (
@@ -398,6 +430,34 @@ export default function Page() {
                       {field('heightCm', '身高', 'cm', '例如 168')}
                       {field('weightKg', '当前体重', 'kg', '例如 68')}
                       <p className="muted">身高 120–220 cm，体重 30–250 kg，最多一位小数。</p>
+                      {badBody && (
+                        <div className="warn" role="status">
+                          这组身高和体重超出当前 BMI 演示范围（18.5 至 40，不含 40）。请核对数值和单位。
+                          {body.weightKg === 30 &&
+                            d.goal === 'lose' &&
+                            '30 kg 也是目标体重下限，无法再减重。'}
+                        </div>
+                      )}
+                      {impossible && (
+                        <div className="warn" role="status">
+                          {impossible}
+                          <div className="goal-fixes">
+                            {(['hold', 'lose', 'gain'] as const)
+                              .filter((goal) => goal !== d.goal && targetRange({ ...body, goal }))
+                              .map((goal) => (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  key={goal}
+                                  className="pill"
+                                  onClick={() => run(() => save({ goal }, 0))}
+                                >
+                                  改为{goals[goal]}
+                                </button>
+                              ))}
+                          </div>
+                        </div>
+                      )}
                     </>
                   )}
                   {i === 3 && (
@@ -407,42 +467,57 @@ export default function Page() {
                           目标体重<strong>{d.weightKg} kg</strong>
                         </div>
                       ) : (
-                        <>
-                          {field('targetWeightKg', '目标体重', 'kg', '填写目标数值')}
-                          <div className="range">
-                            <button
-                              type="button"
-                              aria-label="减少"
-                              onClick={() => changeTarget((t || d.weightKg!) - 0.5)}
-                            >
-                              −
-                            </button>
-                            <input
-                              type="range"
-                              aria-label="调整目标体重"
-                              min={Math.max(d.weightKg! - 20, 30)}
-                              max={Math.min(d.weightKg! + 20, 250)}
-                              step=".1"
-                              value={t || d.weightKg}
-                              onChange={(e) => changeTarget(Number(e.target.value))}
-                            />
-                            <button
-                              type="button"
-                              aria-label="增加"
-                              onClick={() => changeTarget((t || d.weightKg!) + 0.5)}
-                            >
-                              +
-                            </button>
-                          </div>
-                        </>
+                        range && (
+                          <>
+                            {field('targetWeightKg', '目标体重', 'kg', '填写目标数值')}
+                            {range.min === range.max ? (
+                              <button type="button" className="pill" onClick={() => changeTarget(range.min)}>
+                                使用唯一可选值 {range.min} kg
+                              </button>
+                            ) : (
+                              <>
+                                <p className="muted">
+                                  可选范围 {range.min}–{range.max} kg，精确到 0.1 kg。
+                                </p>
+                                <div className="range">
+                                  <button
+                                    type="button"
+                                    aria-label="减少"
+                                    onClick={() => changeTarget((t || d.weightKg!) - 0.5)}
+                                  >
+                                    −
+                                  </button>
+                                  <input
+                                    type="range"
+                                    aria-label="调整目标体重"
+                                    min={range.min}
+                                    max={range.max}
+                                    step=".1"
+                                    value={Math.min(range.max, Math.max(range.min, t || d.weightKg!))}
+                                    onChange={(e) => changeTarget(Number(e.target.value))}
+                                  />
+                                  <button
+                                    type="button"
+                                    aria-label="增加"
+                                    onClick={() => changeTarget((t || d.weightKg!) + 0.5)}
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                              </>
+                            )}
+                          </>
+                        )
                       )}
                       <div className={inputWarning ? 'warn' : 'note'}>
                         {inputWarning ||
                           (delta
                             ? '目标' + (delta > 0 ? '增加' : '减少') + ' ' + Math.abs(delta) + ' kg。'
-                            : '目标可精确到 0.1 kg。')}
+                            : hold
+                              ? '维持目标与当前体重一致。'
+                              : '目标可精确到 0.1 kg。')}
                       </div>
-                      <p className="muted">此步骤可先保存，提交前仍有机会调整。</p>
+                      <p className="muted">提交前仍可返回修改目标。</p>
                     </>
                   )}
                   {i === 4 && (
@@ -482,14 +557,22 @@ export default function Page() {
                         <div className="warn">
                           {msg}
                           <br />
-                          <button className="txt" type="button" onClick={() => enter(3, true)}>
-                            修改目标体重 →
+                          <button
+                            className="txt"
+                            type="button"
+                            onClick={() => enter(unavailable(d) ? 2 : 3, true)}
+                          >
+                            {unavailable(d) ? '核对身体数据或更换目标' : '修改目标体重'} →
                           </button>
                         </div>
                       )}
                     </>
                   )}
-                  <button className="btn ct" type="submit" disabled={busy}>
+                  <button
+                    className="btn ct"
+                    type="submit"
+                    disabled={busy || !!impossible || !!badBody || (i === 3 && !!inputWarning)}
+                  >
                     {busy
                       ? '正在保存…'
                       : editing

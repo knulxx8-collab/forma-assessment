@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { assess, Problem } from '../src/server/algorithm'
+import { targetRange, nextStep, conflict, type Draft } from '../src/model'
 const base = {
   sex: 'f',
   age: 28,
@@ -11,6 +12,37 @@ const base = {
   activity: 'threeFour',
 }
 const now = new Date('2026-12-20T16:00:00Z')
+test('check whether the chosen goal has any legal tenth of a kilogram', () => {
+  const low: Draft = { goal: 'lose', heightCm: 120, weightKg: 30 }
+  assert.equal(targetRange(low), null)
+  assert.equal(nextStep({ ...low, sex: 'f', age: 28, targetWeightKg: 30, activity: 'none' }), 2)
+  assert.deepEqual(targetRange({ ...low, weightKg: 30.1 }), { min: 30, max: 30 })
+  assert.deepEqual(targetRange({ ...low, goal: 'hold' }), { min: 30, max: 30 })
+  assert.deepEqual(targetRange({ goal: 'lose', heightCm: 168, weightKg: 68 }), { min: 52.3, max: 67.9 })
+  assert.equal(targetRange({ goal: 'lose', heightCm: 160, weightKg: 47.4 }), null)
+  assert.equal(targetRange({ goal: 'gain', heightCm: 160, weightKg: 76.7 }), null)
+  assert.deepEqual(targetRange({ goal: 'gain', heightCm: 160, weightKg: 76.6 }), { min: 76.7, max: 76.7 })
+})
+test('every offered target is valid, including endpoints and strict BMI boundaries', () => {
+  for (const h of [120, 150.5, 160, 168, 200, 220])
+    for (const w of [30, 30.1, 47.4, 60, 68, 76.6, 76.7, 80, 105, 140, 190])
+      for (const goal of ['hold', 'lose', 'gain'] as const) {
+        const draft = { goal, heightCm: h, weightKg: w }
+        if (w * 10000 < 18.5 * h * h || w * 10000 >= 40 * h * h) continue
+        const bounds = targetRange(draft)
+        for (let k = Math.round(w * 10) - 201; k <= Math.round(w * 10) + 201; k++) {
+          const t = k / 10
+          const allowed =
+            t >= 30 &&
+            t <= 250 &&
+            Math.abs(k - Math.round(w * 10)) <= 200 &&
+            t * 10000 >= 18.5 * h * h &&
+            (goal === 'hold' ? t === w : goal === 'lose' ? t < w : t > w && t * 10000 < 30 * h * h)
+          assert.equal(!!bounds && t >= bounds.min && t <= bounds.max, allowed)
+          if (allowed) assert.equal(conflict({ ...draft, targetWeightKg: t }), '')
+        }
+      }
+})
 test('Asia/Shanghai calendar, formula and curve endpoints', () => {
   const v = assess(base, now)
   assert.equal(v.bmi, 24.1)

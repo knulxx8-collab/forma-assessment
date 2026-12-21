@@ -24,7 +24,7 @@ export const steps = [
         .refine((n) => Number.isInteger(n * 10)),
       weightKg: weight,
     })
-    .refine(({ heightCm: h, weightKg: w }) => w * 10000 >= 18.5 * h * h && w * 10000 < 40 * h * h),
+    .refine(({ heightCm: h, weightKg: w }) => w * 10 >= bmiFloor(h, 185) && w * 10 < bmiFloor(h, 400)),
   z.strictObject({ targetWeightKg: weight }),
   z.strictObject({ activity: z.enum(activityCodes) }),
 ] as const
@@ -63,18 +63,49 @@ export type View = {
       curve: Array<{ day: number; kg: number }>
     }
 )
+// First weight in 0.1 kg units at or above the BMI threshold (in tenths).
+function bmiFloor(h: number, threshold: number) {
+  const mm = Math.round(h * 10)
+  return Math.ceil((threshold * mm * mm) / 1_000_000)
+}
+export function targetRange({ goal, heightCm: h, weightKg: w }: Draft) {
+  if (!goal || !h || !w) return null
+  const current = Math.round(w * 10)
+  let lo = Math.max(300, current - 200, bmiFloor(h, 185))
+  let hi = Math.min(2500, current + 200)
+  if (goal === 'lose') hi = Math.min(hi, current - 1)
+  if (goal === 'gain') {
+    lo = Math.max(lo, current + 1)
+    hi = Math.min(hi, bmiFloor(h, 300) - 1)
+  }
+  if (goal === 'hold') lo = hi = current
+  if (lo > hi) return null
+  return { min: lo / 10, max: hi / 10 }
+}
+export function unavailable(d: Draft) {
+  if (!d.goal || !d.weightKg || !d.heightCm || targetRange(d)) return ''
+  if (d.goal === 'gain')
+    return '按当前身高和体重，即使只增加 0.1 kg，目标 BMI 也会达到或超过演示上限 30。请核对数据或更换目标。'
+  return d.weightKg === 30
+    ? '当前体重已是演示下限 30 kg，无法再设更低的目标。请核对数据或更换目标。'
+    : '按当前身高和体重，即使只减少 0.1 kg，目标 BMI 也会低于演示下限 18.5。请核对数据或更换目标。'
+}
 export function conflict(d: Draft) {
   const { goal: g, weightKg: w, targetWeightKg: t, heightCm: h } = d
+  const problem = unavailable(d)
+  if (problem) return problem
   if (!w || !t || !h) return ''
   if (g === 'lose' && t >= w) return '减重目标需低于当前体重。请修改目标或体重。'
   if (g === 'gain' && t <= w) return '增重目标需高于当前体重。请修改目标或体重。'
   if (g === 'hold' && t !== w) return '请重新确认维持目标与当前体重相同。'
-  if (t * 10000 < 18.5 * h * h || (g === 'gain' && t * 10000 >= 30 * h * h))
+  if (t * 10 < bmiFloor(h, 185) || (g === 'gain' && t * 10 >= bmiFloor(h, 300)))
     return '目标超出演示范围，请核对身高与目标体重。'
   if (Math.abs(Math.round(t * 10) - Math.round(w * 10)) > 200) return '仅演示体重差在 20 kg 以内的目标。'
   return ''
 }
 export function nextStep(d: Draft) {
+  // Reopen older drafts that cannot possibly finish at the body step.
+  if (unavailable(d)) return 2
   const i = steps.findIndex((schema) =>
     Object.keys(schema.shape).some((k) => d[k as keyof Answers] === undefined),
   )

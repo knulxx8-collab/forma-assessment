@@ -1,7 +1,17 @@
 import { db } from './db'
 import { assess, Problem } from './algorithm'
 import { type Assessment } from '../generated/prisma/client'
-import { type Draft, type Progress, type View, steps, version, nextStep, demoIds } from '../model'
+import {
+  type Draft,
+  type Progress,
+  type View,
+  steps,
+  version,
+  nextStep,
+  demoIds,
+  unavailable,
+  conflict,
+} from '../model'
 
 export function columns(d: Draft) {
   return {
@@ -43,7 +53,12 @@ export async function save(o: Owner, i: number, body: unknown) {
   const { baseVersion, answers: patch } = parse(version.extend({ answers: steps[i] }), body)
   const a = await db.assessment.findUniqueOrThrow({ where: { userId: o.id } })
   if (a.version !== baseVersion || a.status !== 'DRAFT') throw stale()
-  if (i > nextStep(answers(a))) throw new Problem(409, 'OUT_OF_ORDER', '请先完成前面的步骤。')
+  const draft = answers(a)
+  if (i > nextStep(draft)) throw new Problem(409, 'OUT_OF_ORDER', '请先完成前面的步骤。')
+  const merged = { ...draft, ...patch }
+  // A goal edit may temporarily disagree with the old target. Check the step being saved.
+  const problem = i === 2 ? unavailable(merged) : i === 3 ? conflict(merged) : ''
+  if (problem) throw new Problem(422, 'INVALID_TARGET', problem)
   const rows = await db.assessment.updateManyAndReturn({
     where: { userId: o.id, status: 'DRAFT', version: baseVersion },
     data: { ...columns(patch), version: { increment: 1 } },

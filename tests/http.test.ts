@@ -100,6 +100,28 @@ test('anonymous recovery, malformed inputs and out of order writes', async () =>
   assert.equal(p.body.answers.age, 28)
   assert.equal((await row(c)).assessment?.version, 2)
 })
+test('an impossible body or target leaves the draft unchanged; switching goal recovers', async () => {
+  const c = await session()
+  await save(c, 0)
+  await save(c, 1)
+  const body = { heightCm: 120, weightKg: 30 }
+  const denied = await save(c, 2, 2, body)
+  assert.equal(denied.code, 422)
+  assert.equal(denied.body.error.code, 'INVALID_TARGET')
+  assert.equal((await save(c, 2, 2, { heightCm: 160, weightKg: 47.4 })).code, 422)
+  assert.equal((await row(c)).assessment?.version, 2)
+  assert.equal((await save(c, 0, 2, { goal: 'gain' })).code, 200)
+  assert.equal((await save(c, 2, 3, { heightCm: 160, weightKg: 76.7 })).code, 422)
+  assert.equal((await save(c, 0, 3, { goal: 'hold' })).code, 200)
+  assert.equal((await save(c, 2, 4, body)).code, 200)
+  assert.equal((await save(c, 3, 5, { targetWeightKg: 30.1 })).code, 422)
+  assert.equal((await save(c, 3, 5, { targetWeightKg: 30 })).code, 200)
+  assert.equal((await save(c, 4, 6)).code, 200)
+  assert.equal((await save(c, 0, 7, { goal: 'lose' })).body.nextStep, 2)
+  assert.equal((await submit(c, 8)).code, 422)
+  assert.equal((await save(c, 0, 8, { goal: 'hold' })).code, 200)
+  assert.equal((await submit(c, 9)).code, 201)
+})
 test('conditional writes reject conflicting tabs; a completed assessment remains frozen', async () => {
   const c = await draft()
   const pair = await Promise.all([
