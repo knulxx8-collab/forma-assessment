@@ -1,0 +1,46 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { assess, Problem } from '../src/server/algorithm'
+const base = {
+  sex: 'f',
+  age: 28,
+  goal: 'lose',
+  heightCm: 168,
+  weightKg: 68,
+  targetWeightKg: 63,
+  activity: 'threeFour',
+}
+const now = new Date('2026-12-20T16:00:00Z')
+test('Asia/Shanghai calendar, formula and curve endpoints', () => {
+  const v = assess(base, now)
+  assert.equal(v.bmi, 24.1)
+  assert.equal(v.dailyKcal, 2290)
+  assert.equal(v.baseDate.toISOString().slice(0, 10), '2026-12-21')
+  assert.equal(v.targetDate?.toISOString().slice(0, 10), '2027-05-10')
+  assert.equal(v.reviewDate, null)
+  assert.equal(v.curve.length, 141)
+  assert.deepEqual(v.curve[0], { day: 0, kg: 68 })
+  assert.deepEqual(v.curve[140], { day: 140, kg: 63 })
+})
+test('maintain, gain, decimals, inclusive age limits', () => {
+  const v = assess({ ...base, goal: 'hold', age: 78, weightKg: 90, targetWeightKg: 90 }, now)
+  assert.equal(v.targetDate, null)
+  assert.equal(v.curve.length, 29)
+  assert.ok(v.curve.every((p) => p.kg === 90))
+  const a = assess({ ...base, age: 20, goal: 'gain', sex: 'm', weightKg: 66.2, targetWeightKg: 66.3 }, now)
+  assert.equal(a.curve.at(-1)?.day, 3)
+  assert.equal(a.curve.at(-1)?.kg, 66.3)
+})
+for (const [field, values] of Object.entries({
+  heightCm: [undefined, null, 0, 119.9, 220.1, 170.11, Infinity, '168', [], true],
+  weightKg: [undefined, 0, -70, 29.9, 250.1, 68.85, '68', NaN],
+  age: [null, undefined, false, 19, 79, 20.5, '20', {}, 1e100],
+  targetWeightKg: [undefined, 0, -1, 68, 85, 30, 63.01],
+  activity: [undefined, 'daily'],
+  goal: ['hold', 'gain', 'muscle'],
+  sex: ['x'],
+})) {
+  test('reject invalid ' + field, () => {
+    for (const x of values) assert.throws(() => assess({ ...base, [field]: x }), Problem)
+  })
+}

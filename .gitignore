@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.env*
+!.env.example
+.vercel/
+src/generated/
+*.tsbuildinfo
+next-env.d.ts
+.runtime/
+test-results/
+*.log
+
+
+.vercel

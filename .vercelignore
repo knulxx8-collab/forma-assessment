@@ -1,0 +1,10 @@
+.runtime/
+*.log
+.env*
+test-results/
+tests/
+docs/
+node_modules/
+.next/
+src/generated/
+.git/

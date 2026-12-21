@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Status {
+  DRAFT
+  COMPLETED
+}
+
+enum Goal {
+  lose
+  hold
+  gain
+}
+
+enum Sex {
+  f
+  m
+}
+
+enum Activity {
+  none
+  oneTwo
+  threeFour
+  fiveSeven
+}
+
+enum Membership {
+  ACTIVE
+  INACTIVE
+}
+
+model User {
+  id             String        @id @default(uuid()) @db.Uuid
+  sessionId      String        @unique @default(uuid()) @db.Uuid
+  credentialHash String?       @unique
+  isDemo         Boolean       @default(false)
+  expiresAt      DateTime?     @db.Timestamptz(3)
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+  assessment     Assessment?
+  subscription   Subscription?
+
+  @@index([expiresAt])
+}
+
+model Assessment {
+  id            String        @id @default(uuid()) @db.Uuid
+  userId        String        @unique @db.Uuid
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  version       Int           @default(0)
+  status        Status        @default(DRAFT)
+  goal          Goal?
+  sex           Sex?
+  age           Int?          @db.SmallInt
+  heightMm      Int?          @db.SmallInt
+  weightG       Int?
+  targetWeightG Int?
+  activity      Activity?
+  submittedAt   DateTime?     @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @db.Timestamptz(3)
+  report        Report?
+  subscription  Subscription?
+
+  @@unique([id, userId])
+}
+
+model Report {
+  assessmentId String     @id @db.Uuid
+  assessment   Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  bmi          Decimal    @db.Decimal(4, 1)
+  dailyKcal    Int
+  targetDate   DateTime?  @db.Date
+  reviewDate   DateTime?  @db.Date
+  curve        Json
+  algoVersion  String
+  baseDate     DateTime   @db.Date
+}
+
+model Subscription {
+  userId      String     @id @db.Uuid
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceId    String     @unique @db.Uuid
+  source      Assessment @relation(fields: [sourceId, userId], references: [id, userId], onDelete: Cascade)
+  status      Membership @default(ACTIVE)
+  activatedAt DateTime   @default(now()) @db.Timestamptz(3)
+
+  @@unique([sourceId, userId])
+}
