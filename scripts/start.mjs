@@ -106,7 +106,10 @@ try {
   run(prisma, 'generate')
   run('scripts/schema.mjs')
   if (process.argv[2] !== 'setup') {
-    if (testing) run('--import', 'tsx', '--test', 'tests/unit.test.ts')
+    if (testing) {
+      run('--import', 'tsx', '--test', 'tests/unit.test.ts')
+      run('--test', 'tests/entry.test.mjs')
+    }
     if (testing || !existsSync('.next/BUILD_ID') || env.REBUILD === '1') run(next, 'build', '--webpack')
     web = spawn(process.execPath, [next, 'start', '-H', '127.0.0.1', '-p', String(httpPort)], {
       stdio: 'inherit',

@@ -27,6 +27,17 @@ try {
       assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await p.goto(base)
     await see('你想怎样调整体重')
+    assert.equal(new URL(p.url()).origin, new URL(base).origin)
+    assert.deepEqual(
+      await p.evaluate(() =>
+        performance
+          .getEntriesByType('resource')
+          .map((entry) => new URL(entry.name))
+          .filter((url) => /^https?:$/.test(url.protocol) && url.origin !== location.origin)
+          .map((url) => url.hostname),
+      ),
+      [],
+    )
     await bounds()
     await button('减轻体重')
     await button('女')
@@ -113,9 +124,11 @@ try {
     await button('解锁完整报告')
     await button('保留免费摘要')
     await button('解锁完整报告')
+    const developer = p.locator('summary').filter({ hasText: '开发者验证' })
+    await developer.click()
+    const cmd = await p.locator('textarea').inputValue()
+    assert.ok(cmd.includes(new URL('/pay', base).href), 'Payment example must use the current origin')
     if (width === 1366) {
-      await p.locator('summary').filter({ hasText: '开发者验证' }).click()
-      const cmd = await p.locator('textarea').inputValue()
       const auth = cmd.match(/Authorization: (Bearer [^"]+)/)[1]
       for (let n = 0; n < 2; n++)
         assert.equal(
@@ -123,7 +136,10 @@ try {
           200,
         )
       await p.reload()
-    } else await button('确认模拟支付')
+    } else {
+      await developer.click()
+      await button('确认模拟支付')
+    }
     await see('2290')
     await p.reload()
     await see('2290')
