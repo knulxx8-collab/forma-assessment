@@ -269,11 +269,12 @@ h1 {
 footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
+  flex-wrap: wrap;
   font-size: 12px;
   color: #596d68;
   min-height: 72px;
-  gap: 10px;
+  gap: 8px 24px;
 }
 footer .txt {
   font-size: 13px;
@@ -670,6 +671,13 @@ a {
   }
 }
 @media (max-width: 820px) {
+  /* Keep the destructive action clear of the host badge at the lower right. */
+  footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+    padding: 12px 0 calc(72px + env(safe-area-inset-bottom));
+  }
   .frame {
     width: min(89%, 520px);
   }

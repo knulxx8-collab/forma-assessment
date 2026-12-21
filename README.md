@@ -1,10 +1,12 @@
 # Forma · 健康测评
 
-[在线体验](https://forma-one-silk.vercel.app)　·　[免费报告 JSON](https://forma-one-silk.vercel.app/api/reports/9a6772c9-a2be-4335-96c9-683986514c11)　·　[已付费报告 JSON](https://forma-one-silk.vercel.app/api/reports/9a6772c9-a2be-4335-96c9-683986514c12)　·　[API 与数据模型](docs/API.md)　·　[AI 协作复盘](docs/AI.md)
+[在线体验](https://forma-goal-check.netlify.app)　·　[免费报告 JSON](https://forma-goal-check.netlify.app/api/reports/9a6772c9-a2be-4335-96c9-683986514c11)　·　[已付费报告 JSON](https://forma-goal-check.netlify.app/api/reports/9a6772c9-a2be-4335-96c9-683986514c12)　·　[API 与数据模型](docs/API.md)　·　[AI 协作复盘](docs/AI.md)
 
 [![Forma CI](https://github.com/knulxx8-collab/forma-assessment/actions/workflows/ci.yml/badge.svg)](https://github.com/knulxx8-collab/forma-assessment/actions/workflows/ci.yml)
 
 填完五步，先看 BMI 和目标差距。模拟支付后，原报告增加日期、可拖动的体重变化曲线和每日维持能量估算。仅供虚构数据演示，没有真实扣款、自动续费或医疗服务。
+
+主入口由 Netlify 提供，页面和 API 使用同一域名。[原站备用入口](https://forma-one-silk.vercel.app) 使用同一后端。请在一个入口内完成整次演示，不同域名之间不会共享匿名 Cookie。
 
 ## 两分钟验收
 
@@ -24,7 +26,7 @@
 页面弹窗可直接复制带有效凭证的完整命令。也可将凭证填入以下 Bash 示例。Windows PowerShell 用户可把弹窗命令开头的 curl 换成 curl.exe。不要公开自己的 Cookie 或临时凭证。
 
 ```bash
-BASE=https://forma-one-silk.vercel.app
+BASE=https://forma-goal-check.netlify.app
 read -rs -p "Payment proof: " PAY_PROOF
 for i in 1 2; do
   curl -i -X POST "$BASE/pay" -H "Content-Type: application/json" \
@@ -33,7 +35,7 @@ done
 unset PAY_PROOF
 ```
 
-两次有效回调都应返回 200 和同一个 activatedAt，回调不返回报告。回到原浏览器刷新验证权益。凭证只针对当前测评，有效期 10 分钟，过期后重新领取。若要不依赖浏览器跑完全程，执行 `node scripts/replay.mjs https://forma-one-silk.vercel.app`。脚本只创建并在结束时清理自己的虚构测评，不使用已有的用户记录。
+两次有效回调都应返回 200 和同一个 activatedAt，回调不返回报告。回到原浏览器刷新验证权益。凭证只针对当前测评，有效期 10 分钟，过期后重新领取。若要不依赖浏览器跑完全程，执行 `node scripts/replay.mjs https://forma-goal-check.netlify.app`。脚本只创建并在结束时清理自己的虚构测评，不使用已有的用户记录。
 
 ## 本地启动与测试
 
@@ -53,7 +55,7 @@ npm run demo
 
 ## 工程结构
 
-浏览器 → Next.js App Router → Route Handlers → 领域校验和业务事务 → Prisma → PostgreSQL。单仓部署，浏览器不直连数据库。
+浏览器 → Netlify 页面与同源函数 → Next.js Route Handlers → 业务事务 → Prisma → PostgreSQL。原站可直接访问 Next.js，两个入口共用一套报告与订阅逻辑。
 
 | 位置 | 职责 |
 | --- | --- |
