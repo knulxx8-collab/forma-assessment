@@ -4,8 +4,8 @@
 <text x="48" y="53" font-size="18" font-weight="bold" letter-spacing="3" style="fill:#c64121">FORMA  /  DATA MODEL</text>
 <text x="48" y="108" font-size="38" font-weight="bold">一份测评，一份报告，按用户开通权益</text>
 <text x="48" y="149" font-size="19">首版关系设计  ·  每个用户最多有一条测评和一条订阅记录，每条测评最多生成一份报告。</text>
-<g stroke="#cf5130" fill="none" stroke-width="2"><path d="M442 230H536m-10-6 10 6-10 6M964 230h94m-10-6 10 6-10 6M245 568V642m-6-10 6 10 6-10"/></g>
-<g class="rel"><text x="452" y="218">1 : 0..1</text><text x="974" y="218">1 : 0..1</text><text x="259" y="620">1 : 0..1</text></g><g transform="translate(48 192)"><rect width="394" height="376" rx="19" fill="white" stroke="#d4dfd7"/>
+<g stroke="#cf5130" fill="none" stroke-width="2"><path d="M442 230H536m-10-6 10 6-10 6M964 230h94m-10-6 10 6-10 6M245 568V642m-6-10 6 10 6-10M536 769H442m10-6-10 6 10 6"/></g>
+<g class="rel"><text x="452" y="756">1 : 0..1</text><text x="452" y="218">1 : 0..1</text><text x="974" y="218">1 : 0..1</text><text x="259" y="620">1 : 0..1</text></g><g transform="translate(48 192)"><rect width="394" height="376" rx="19" fill="white" stroke="#d4dfd7"/>
  <path fill="#144b45" d="M0 19Q0 0 19 0H375Q394 0 394 19V64H0Z"/>
  <text class="name" x="20" y="41">User</text><text x="374" y="40" font-size="16" style="fill:#dcedda" text-anchor="end">匿名用户</text><text class="tag" x="18" y="90">PK</text><text x="65" y="90" class="field">id</text><text x="378" y="90" text-anchor="end" class="type">UUID</text>
  <path d="M18 102H376" stroke="#ebeee9"/><text class="tag" x="18" y="127">UK</text><text x="65" y="127" class="field">sessionId</text><text x="378" y="127" text-anchor="end" class="type">UUID</text>
@@ -48,9 +48,9 @@
 <text font-size="20" font-weight="bold">读取与写入边界</text>
 <text y="35" class="small">个人报告验证 Cookie 与用户归属。</text>
 <text y="64" class="small">公开样例使用同一读取接口，仅开放虚构数据。</text>
-<text y="93" class="small">免费摘要不序列化日期、曲线或摄入量。</text>
+<text y="93" class="small">免费摘要不含目标日、回顾日、曲线或热量。</text>
 <text y="122" class="small">模拟支付凭证只允许激活对应订阅。</text>
 </g><path d="M536 875H1471" stroke="#d7ddd4"/>
 <text x="536" y="911" class="small">PK  主键　 UK  唯一键　 FK U  外键且唯一　 PK F  主键兼外键　 ?  可空</text>
-<text x="536" y="945" class="small">sourceId 固定取该用户已提交的测评 ID，事务中校验归属。图中仅列核心字段。</text>
-<text x="48" y="1009" class="small">FORMA   /   方案 v1　 ·　 PostgreSQL　 ·　 设计稿，待以迁移脚本核对</text></svg>
+<text x="536" y="945" class="small">复合外键　Subscription (sourceId, userId) → Assessment (id, userId)，确保订阅与测评属于同一用户。</text>
+<text x="48" y="1009" class="small">FORMA   /   PostgreSQL　 ·　 Prisma 迁移 20261221000000_initial</text></svg>
