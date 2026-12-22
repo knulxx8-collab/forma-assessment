@@ -1,6 +1,6 @@
 # Forma · 健康测评
 
-[在线体验](https://forma-goal-check.netlify.app)　·　[免费报告 JSON](https://forma-goal-check.netlify.app/api/reports/9a6772c9-a2be-4335-96c9-683986514c11)　·　[已付费报告 JSON](https://forma-goal-check.netlify.app/api/reports/9a6772c9-a2be-4335-96c9-683986514c12)　·　[API 与数据模型](docs/API.md)　·　[AI 协作复盘](docs/AI.md)
+[在线体验](https://forma-goal-check.netlify.app)　·　[免费报告 JSON](https://forma-goal-check.netlify.app/api/reports/9a6772c9-a2be-4335-96c9-683986514c11)　·　[已付费报告 JSON](https://forma-goal-check.netlify.app/api/reports/9a6772c9-a2be-4335-96c9-683986514c12)　·　[API 文档](docs/API.md)　·　[数据库关系图](docs/schema.svg)　·　[AI 协作复盘](docs/AI.md)
 
 [![Forma CI](https://github.com/knulxx8-collab/forma-assessment/actions/workflows/ci.yml/badge.svg)](https://github.com/knulxx8-collab/forma-assessment/actions/workflows/ci.yml)
 
@@ -13,7 +13,7 @@
 1. 打开网站选择减重，以 28 岁女性、168 cm、68 kg、目标 63 kg 为例。在运动频率页关闭页面，再用同一浏览器打开。前四步应当保留。
 2. 选择每周 3–4 天，核对时把目标改为增重。原目标体重保留，页面提示冲突。改为 70 kg 就能提交，也可以恢复减重与 63 kg。
 3. 提交后记录报告接口响应。先取消解锁，确认只看到摘要。再次点击解锁，可在弹窗确认模拟支付，或展开「开发者验证」复制当前测评的 cURL。
-4. 重新获取同一个报告，核对会员状态、摄入量、日期与曲线。刷新后依然解锁。页脚可清除当前会话的服务端记录。
+4. 重新获取同一个报告，核对会员状态、每日维持热量、日期与曲线。刷新后依然解锁。页脚可清除当前会话的服务端记录。
 5. 右上角的两份虚构样例固定使用相同的输入、基准日和算法。它们只读，不影响你的个人流程。
 
 | 样例 | sessionId | 返回 |

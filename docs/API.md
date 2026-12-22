@@ -31,6 +31,8 @@
 
 按 0.1 kg 的刻度计算可选区间。第三步没有可选目标或第四步体重与方向不符时返回 422 INVALID_TARGET，草稿和版本不变。例如减重、120 cm、30 kg 无可选值，30.1 kg 则只有 30 kg 可选。单独回改方向允许暂时保留旧答案。若新方向无解，恢复位置 nextStep 为 2（身体数据）。提交时服务端仍复核所有字段。
 
+身高和体重符合输入格式但当前 BMI 低于 18.5 或达到 40 时，前端只在当前标签页生成免费基础评估，不提交本次身体数据，不调用提交或支付接口。此前保存的草稿保持不变。范围内的维持目标提示也在本地计算，确认后仍按正常流程保存。
+
 ### 报告契约
 
 免费可见 sessionId、goal、weightKg、targetWeightKg、activity、bmi、baseDate、subscriptionStatus 和 lockedFeatures。会员以 dailyKcal、targetDate、reviewDate 和 curve 替换 lockedFeatures。曲线为逐日的 day、kg 数组。第三方浏览器不能靠一个真实用户的公开标识获得输入或结果。固定样例使用无登录凭证的虚构用户，写接口不接受样例 ID 作为身份。
